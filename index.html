@@ -1,0 +1,584 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1">
+<title>Kanji Trainer — Basic Kanji Book</title>
+<style>
+  :root{
+    --paper:#F3EEE2; --paper-deep:#E7DFCC; --ink:#211F1B; --ink-soft:#6E6656;
+    --indigo:#2F4B7C; --indigo-deep:#1F3355; --hanko:#AF3B33; --hanko-soft:#AF3B3322;
+    --line:#D8CFB8;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:radial-gradient(circle at 1px 1px, rgba(33,31,27,0.05) 1px, transparent 0) 0 0/16px 16px, var(--paper);
+    color:var(--ink); font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Kaku Gothic ProN","Yu Gothic",Roboto,Arial,sans-serif;
+    min-height:100vh; display:flex; justify-content:center; padding:24px 16px 60px;
+  }
+  .jp{font-family:"Hiragino Mincho ProN","Shippori Mincho","Yu Mincho","Noto Serif JP",serif;}
+  .mono{font-family:ui-monospace,"SF Mono","Courier New",monospace;}
+  .app{width:100%; max-width:460px;}
+
+  /* ---- topbar / headings ---- */
+  .topbar{display:flex; align-items:center; gap:8px; margin-bottom:14px; min-height:20px;}
+  .backbtn{background:none; border:none; font-size:13px; color:var(--ink-soft); cursor:pointer; font-family:inherit; padding:4px 6px 4px 0; display:flex; align-items:center; gap:4px;}
+  .eyebrow{font-size:11px; letter-spacing:.14em; text-transform:uppercase; color:var(--ink-soft); margin-bottom:6px; font-weight:600;}
+  h1,h2{font-family:"Hiragino Mincho ProN","Shippori Mincho","Yu Mincho","Noto Serif JP",serif; font-weight:600; margin:0 0 4px;}
+  h1{font-size:25px;} h2{font-size:19px;}
+  .sub{font-size:13px; color:var(--ink-soft); margin-bottom:6px;}
+
+  /* ---- home ---- */
+  .hero{position:relative; overflow:hidden; padding:6px 2px 4px; margin-bottom:6px;}
+  .ghost{position:absolute; top:-18px; right:-10px; font-size:150px; line-height:1; color:var(--ink); opacity:.06; transition:opacity .7s ease; user-select:none; pointer-events:none;}
+  .menu-grid{display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:20px;}
+  .menu-card{border:1.5px solid var(--line); border-radius:16px; padding:20px 16px; background:var(--paper); text-align:left; cursor:pointer; font-family:inherit; display:flex; flex-direction:column; gap:12px; transition:transform .12s ease;}
+  .menu-card:active{transform:scale(.96);}
+  .menu-card svg{width:26px; height:26px; stroke:var(--indigo);}
+  .menu-card h3{margin:0; font-size:16px; font-family:"Hiragino Mincho ProN","Shippori Mincho",serif;}
+  .menu-card p{margin:0; font-size:12px; color:var(--ink-soft); line-height:1.4;}
+  footer{text-align:center; font-size:11px; color:var(--ink-soft); margin-top:34px;}
+
+  /* ---- lesson list ---- */
+  .lesson-list{display:flex; flex-direction:column; gap:10px;}
+  .lesson-row{display:flex; align-items:center; gap:14px; border:1.5px solid var(--line); border-radius:12px; padding:13px 14px; background:var(--paper); cursor:pointer; text-align:left; font-family:inherit; width:100%;}
+  .lesson-row:active{transform:scale(.98);}
+  .lesson-num{font-family:"Hiragino Mincho ProN","Shippori Mincho",serif; font-size:22px; color:var(--indigo); min-width:30px;}
+  .lesson-info{flex:1; min-width:0;}
+  .lesson-info .lt{font-size:14px; font-weight:600;}
+  .lesson-info .lk{font-size:12px; color:var(--ink-soft); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .lesson-meta{font-size:11px; color:var(--ink-soft); text-align:right; min-width:70px;}
+  .progress-bar{width:58px; height:4px; background:var(--paper-deep); border-radius:2px; margin:4px 0 0 auto; overflow:hidden;}
+  .progress-bar>div{height:100%; background:var(--indigo);}
+  .chevron{color:var(--line); font-size:20px;}
+  .lesson-row.locked{opacity:.45; cursor:default; border-style:dashed;}
+  .lesson-row.locked:active{transform:none;}
+
+  /* ---- progress chips (deck / quiz) ---- */
+  .progress{display:flex; flex-wrap:wrap; gap:6px; margin:14px 0 20px;}
+  .chip{width:28px; height:28px; flex:none; border:1.5px solid var(--line); border-radius:5px; display:flex; align-items:center; justify-content:center; font-size:11px; color:var(--ink-soft); font-family:ui-monospace,monospace; transition:all .25s ease;}
+  .chip.known{background:var(--indigo); border-color:var(--indigo); color:var(--paper);}
+  .chip.review{border-color:var(--hanko); color:var(--hanko); border-style:dashed;}
+  .chip.current{outline:2px solid var(--ink); outline-offset:2px;}
+
+  /* ---- flip card ---- */
+  .card-wrap{perspective:1400px; margin-bottom:14px;}
+  .card{position:relative; width:100%; min-height:300px; transform-style:preserve-3d; transition:transform .5s cubic-bezier(.4,.2,.2,1); cursor:pointer;}
+  .card.flipped{transform:rotateY(180deg);}
+  .face{position:absolute; inset:0; backface-visibility:hidden; border:1.5px solid var(--line); border-radius:14px; background:var(--paper); box-shadow:0 1px 0 var(--line), 0 8px 24px -14px rgba(33,31,27,.35); padding:22px; display:flex; flex-direction:column;}
+  .front{align-items:center; justify-content:center;}
+  .front .kanji{font-size:clamp(88px,26vw,140px); line-height:1;}
+  .hint{position:absolute; bottom:14px; font-size:11px; color:var(--ink-soft);}
+  .back{transform:rotateY(180deg); overflow-y:auto;}
+  .back .kanji-small{font-size:44px; margin-bottom:6px;}
+  .back .meaning{font-size:16px; font-weight:600; margin-bottom:14px;}
+  .readrow{display:flex; gap:22px; margin-bottom:12px; font-size:14px;}
+  .readrow .lbl{display:block; font-size:10px; letter-spacing:.08em; color:var(--ink-soft); text-transform:uppercase; margin-bottom:2px;}
+  .strokes-tag{display:inline-block; font-size:11px; padding:2px 8px; border:1px solid var(--line); border-radius:20px; color:var(--ink-soft); margin-bottom:14px; width:fit-content;}
+  .examples{border-top:1px dashed var(--line); padding-top:10px; font-size:13px;}
+  .ex-row{margin-bottom:6px; display:flex; gap:6px; flex-wrap:wrap;}
+  .ex-jp{font-weight:600;} .ex-mean{color:var(--ink-soft);} 
+
+  .btnrow{display:flex; gap:10px;}
+  .navrow{display:flex; gap:10px; margin-top:10px;}
+  button.act{flex:1; padding:13px; border-radius:10px; border:none; font-size:14px; font-weight:600; cursor:pointer; font-family:inherit;}
+  button.act:active{transform:scale(.97);}
+  .btn-review{background:transparent; border:1.5px solid var(--hanko); color:var(--hanko);}
+  .btn-known{background:var(--indigo); color:var(--paper);}
+  .btn-nav{background:transparent; border:1.5px solid var(--line); color:var(--ink-soft); flex:none; width:44px; padding:10px; border-radius:10px; font-family:inherit; cursor:pointer;}
+  .btn-primary{background:var(--ink); color:var(--paper); width:100%; padding:14px; border:none; border-radius:10px; font-size:15px; font-weight:600; cursor:pointer; font-family:inherit;}
+  .btn-ghost{background:transparent; border:1.5px solid var(--line); color:var(--ink); width:100%; padding:12px; border-radius:10px; font-size:14px; cursor:pointer; font-family:inherit; margin-top:10px;}
+  .counter{font-size:12px; color:var(--ink-soft); margin-bottom:10px; text-align:center;}
+
+  /* ---- quiz ---- */
+  .qcard{border:1.5px solid var(--line); border-radius:14px; background:var(--paper); padding:24px; margin-bottom:18px; position:relative; min-height:260px; box-shadow:0 1px 0 var(--line), 0 8px 24px -14px rgba(33,31,27,.35);}
+  .qkanji{font-size:64px; text-align:center; margin-bottom:8px;}
+  .qtext{font-size:14px; text-align:center; color:var(--ink-soft); margin-bottom:18px;}
+  .choices{display:grid; grid-template-columns:1fr 1fr; gap:10px;}
+  .choice{border:1.5px solid var(--line); border-radius:10px; background:var(--paper); padding:12px 8px; font-size:14px; text-align:center; cursor:pointer; font-family:inherit; transition:all .15s ease;}
+  .choice.correct{border-color:var(--indigo); background:#2F4B7C15; font-weight:600;}
+  .choice.wrong{border-color:var(--hanko); background:var(--hanko-soft); text-decoration:line-through; color:var(--ink-soft);}
+  .choice[disabled]{cursor:default;}
+  .stamp{position:absolute; top:14px; right:16px; width:64px; height:64px; border:3px solid var(--hanko); border-radius:50%; color:var(--hanko); display:flex; align-items:center; justify-content:center; font-size:26px; font-family:"Hiragino Mincho ProN","Shippori Mincho",serif; font-weight:700; transform:scale(1.8) rotate(-14deg); opacity:0; pointer-events:none; animation:stampIn .32s ease-out forwards;}
+  .stamp::before{content:""; position:absolute; inset:5px; border:1px solid var(--hanko); border-radius:50%;}
+  @keyframes stampIn{ to{transform:scale(1) rotate(-9deg); opacity:.92;} }
+  .cross{position:absolute; top:14px; right:16px; width:44px; height:44px; display:flex; align-items:center; justify-content:center; font-size:24px; color:var(--ink-soft); opacity:0; animation:fadeIn .25s ease forwards;}
+  @keyframes fadeIn{ to{opacity:1;} }
+
+  .center-block{text-align:center; padding:24px 6px;}
+  .score-big{font-size:56px; text-align:center; font-family:"Hiragino Mincho ProN","Shippori Mincho",serif; margin:6px 0 2px;}
+  .stamprow{display:flex; gap:6px; justify-content:center; flex-wrap:wrap; margin:18px 0;}
+  .mini-stamp{width:30px; height:30px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:12px; font-weight:700;}
+  .mini-stamp.ok{border:2px solid var(--hanko); color:var(--hanko);}
+  .mini-stamp.no{border:2px dashed var(--line); color:var(--ink-soft);}
+  .review-list{display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin:14px 0 8px;}
+  .review-chip{border:1px solid var(--line); border-radius:8px; padding:8px 10px; font-size:20px; display:flex; flex-direction:column; align-items:center; gap:2px;}
+  .review-chip span{font-size:10px; color:var(--ink-soft); font-family:sans-serif;}
+  .best{font-size:12px; color:var(--ink-soft); text-align:center; margin-bottom:2px;}
+</style>
+</head>
+<body>
+<div class="app" id="app"></div>
+<script>
+/* ================= DATA ================= */
+const LESSONS = [
+  { id:1, range:"1–10", kanji:[
+    {id:1,k:"日",meaning:"matahari, hari",kun:"ひ",kunNote:"(-び/-か)",on:"ニチ/ニ",onNote:"(-ジツ, jarang)",strokes:4,
+     ex:[{jp:"日本",r:"にほん",m:"Jepang"},{jp:"日曜日",r:"にちようび",m:"hari Minggu"}]},
+    {id:2,k:"月",meaning:"bulan, bulan (waktu)",kun:"つき",kunNote:"",on:"ゲツ",onNote:"(-ガツ)",strokes:4,
+     ex:[{jp:"月曜日",r:"げつようび",m:"hari Senin"},{jp:"1月",r:"いちがつ",m:"Januari"}]},
+    {id:3,k:"木",meaning:"pohon",kun:"き",kunNote:"",on:"モク/ボク",onNote:"",strokes:4,
+     ex:[{jp:"木曜日",r:"もくようび",m:"hari Kamis"},{jp:"木村",r:"きむら",m:"nama orang"}]},
+    {id:4,k:"山",meaning:"gunung",kun:"やま",kunNote:"",on:"サン",onNote:"",strokes:3,
+     ex:[{jp:"富士山",r:"ふじさん",m:"Gunung Fuji"},{jp:"火山",r:"かざん",m:"gunung berapi"}]},
+    {id:5,k:"川",meaning:"sungai",kun:"かわ",kunNote:"(-がわ)",on:"セン",onNote:"(jarang dipakai)",strokes:3,
+     ex:[{jp:"ナイル川",r:"ナイルがわ",m:"Sungai Nil"}]},
+    {id:6,k:"田",meaning:"sawah",kun:"た",kunNote:"(-だ)",on:"デン",onNote:"",strokes:5,
+     ex:[{jp:"山田",r:"やまだ",m:"nama orang"},{jp:"田中",r:"たなか",m:"nama orang"}]},
+    {id:7,k:"人",meaning:"orang",kun:"ひと",kunNote:"",on:"ジン/ニン",onNote:"",strokes:2,
+     ex:[{jp:"日本人",r:"にほんじん",m:"orang Jepang"},{jp:"3人",r:"さんにん",m:"tiga orang"}]},
+    {id:8,k:"口",meaning:"mulut",kun:"くち",kunNote:"(-ぐち)",on:"コウ",onNote:"",strokes:3,
+     ex:[{jp:"入口",r:"いりぐち",m:"pintu masuk"},{jp:"出口",r:"でぐち",m:"pintu keluar"}]},
+    {id:9,k:"車",meaning:"mobil",kun:"くるま",kunNote:"",on:"シャ",onNote:"",strokes:7,
+     ex:[{jp:"電車",r:"でんしゃ",m:"kereta listrik"},{jp:"自動車",r:"じどうしゃ",m:"mobil"}]},
+    {id:10,k:"門",meaning:"gerbang",kun:"かど",kunNote:"(jarang dipakai)",on:"モン",onNote:"",strokes:8,
+     ex:[{jp:"専門",r:"せんもん",m:"keahlian/spesialisasi"}]},
+  ]},
+  { id:2, range:"11–20", kanji:[
+    {id:11,k:"火",meaning:"api",kun:"ひ",kunNote:"",on:"カ",onNote:"",strokes:4,
+     ex:[{jp:"火山",r:"かざん",m:"gunung berapi"},{jp:"火曜日",r:"かようび",m:"hari Selasa"}]},
+    {id:12,k:"水",meaning:"air",kun:"みず",kunNote:"",on:"スイ",onNote:"",strokes:4,
+     ex:[{jp:"水田",r:"すいでん",m:"sawah"},{jp:"水曜日",r:"すいようび",m:"hari Rabu"}]},
+    {id:13,k:"金",meaning:"emas, uang, logam",kun:"かね",kunNote:"",on:"キン",onNote:"",strokes:8,
+     ex:[{jp:"お金",r:"おかね",m:"uang"},{jp:"金曜日",r:"きんようび",m:"hari Jumat"}]},
+    {id:14,k:"土",meaning:"tanah",kun:"つち",kunNote:"",on:"ド",onNote:"",strokes:3,
+     ex:[{jp:"土木",r:"どぼく",m:"teknik sipil"},{jp:"土曜日",r:"どようび",m:"hari Sabtu"}]},
+    {id:15,k:"子",meaning:"anak",kun:"こ",kunNote:"",on:"シ",onNote:"",strokes:3,
+     ex:[{jp:"子ども",r:"こども",m:"anak"},{jp:"女の子",r:"おんなのこ",m:"anak perempuan"}]},
+    {id:16,k:"女",meaning:"perempuan",kun:"おんな",kunNote:"",on:"ジョ",onNote:"",strokes:3,
+     ex:[{jp:"女の人",r:"おんなのひと",m:"perempuan"},{jp:"彼女",r:"かのじょ",m:"dia (perempuan)"}]},
+    {id:17,k:"学",meaning:"belajar",kun:"まなぶ",kunNote:"(jarang dipakai)",on:"ガク/ガッ",onNote:"",strokes:8,
+     ex:[{jp:"学生",r:"がくせい",m:"murid/mahasiswa"},{jp:"大学",r:"だいがく",m:"universitas"}]},
+    {id:18,k:"生",meaning:"hidup, lahir",kun:"いきる/うまれる",kunNote:"",on:"セイ",onNote:"",strokes:5,
+     ex:[{jp:"先生",r:"せんせい",m:"guru"},{jp:"学生",r:"がくせい",m:"murid/mahasiswa"}]},
+    {id:19,k:"先",meaning:"sebelumnya, depan",kun:"さき",kunNote:"",on:"セン",onNote:"",strokes:6,
+     ex:[{jp:"先月",r:"せんげつ",m:"bulan lalu"},{jp:"先生",r:"せんせい",m:"guru"}]},
+    {id:20,k:"私",meaning:"saya, pribadi",kun:"わたし/わたくし",kunNote:"",on:"シ",onNote:"",strokes:7,
+     ex:[{jp:"私立大学",r:"しりつだいがく",m:"universitas swasta"}]},
+  ]},
+  { id:3, range:"21–35", kanji:[
+    {id:21,k:"一",meaning:"satu",kun:"ひとつ",kunNote:"",on:"イチ",onNote:"",strokes:1,
+     ex:[{jp:"一人",r:"ひとり",m:"satu orang"},{jp:"一月",r:"いちがつ",m:"Januari"}]},
+    {id:22,k:"二",meaning:"dua",kun:"ふたつ",kunNote:"",on:"ニ",onNote:"",strokes:2,
+     ex:[{jp:"二人",r:"ふたり",m:"dua orang"},{jp:"二月",r:"にがつ",m:"Februari"}]},
+    {id:23,k:"三",meaning:"tiga",kun:"みっつ",kunNote:"",on:"サン",onNote:"",strokes:3,
+     ex:[{jp:"三月",r:"さんがつ",m:"Maret"},{jp:"三日",r:"みっか",m:"tanggal 3"}]},
+    {id:24,k:"四",meaning:"empat",kun:"よっつ",kunNote:"(よん/よ)",on:"シ",onNote:"",strokes:5,
+     ex:[{jp:"四月",r:"しがつ",m:"April"},{jp:"四日",r:"よっか",m:"tanggal 4"}]},
+    {id:25,k:"五",meaning:"lima",kun:"いつつ",kunNote:"",on:"ゴ",onNote:"",strokes:4,
+     ex:[{jp:"五月",r:"ごがつ",m:"Mei"},{jp:"五日",r:"いつか",m:"tanggal 5"}]},
+    {id:26,k:"六",meaning:"enam",kun:"むっつ",kunNote:"",on:"ロク",onNote:"(ロッ-)",strokes:4,
+     ex:[{jp:"六月",r:"ろくがつ",m:"Juni"},{jp:"六日",r:"むいか",m:"tanggal 6"}]},
+    {id:27,k:"七",meaning:"tujuh",kun:"ななつ",kunNote:"",on:"シチ",onNote:"",strokes:2,
+     ex:[{jp:"七月",r:"しちがつ",m:"Juli"},{jp:"七日",r:"なのか",m:"tanggal 7"}]},
+    {id:28,k:"八",meaning:"delapan",kun:"やっつ",kunNote:"",on:"ハチ",onNote:"(ハッ-)",strokes:2,
+     ex:[{jp:"八月",r:"はちがつ",m:"Agustus"},{jp:"八日",r:"ようか",m:"tanggal 8"}]},
+    {id:29,k:"九",meaning:"sembilan",kun:"ここのつ",kunNote:"",on:"ク/キュウ",onNote:"",strokes:2,
+     ex:[{jp:"九月",r:"くがつ",m:"September"},{jp:"九日",r:"ここのか",m:"tanggal 9"}]},
+    {id:30,k:"十",meaning:"sepuluh",kun:"とお",kunNote:"",on:"ジュウ",onNote:"(ジュッ-/ジッ-)",strokes:2,
+     ex:[{jp:"十月",r:"じゅうがつ",m:"Oktober"},{jp:"十日",r:"とおか",m:"tanggal 10"}]},
+    {id:31,k:"百",meaning:"ratus",kun:"",kunNote:"",on:"ヒャク",onNote:"(-ビャク/-ピャク)",strokes:6,
+     ex:[{jp:"二百",r:"にひゃく",m:"200"},{jp:"六百",r:"ろっぴゃく",m:"600"}]},
+    {id:32,k:"千",meaning:"ribu",kun:"ち",kunNote:"",on:"セン",onNote:"(-ゼン)",strokes:3,
+     ex:[{jp:"千円",r:"せんえん",m:"seribu yen"},{jp:"三千",r:"さんぜん",m:"3000"}]},
+    {id:33,k:"万",meaning:"sepuluh ribu, segala/setiap",kun:"",kunNote:"",on:"マン",onNote:"(バン)",strokes:3,
+     ex:[{jp:"一万円",r:"いちまんえん",m:"sepuluh ribu yen"},{jp:"万国",r:"ばんこく",m:"segala negara"}]},
+    {id:34,k:"円",meaning:"lingkaran, yen",kun:"",kunNote:"",on:"エン",onNote:"",strokes:4,
+     ex:[{jp:"百円",r:"ひゃくえん",m:"100 yen"},{jp:"五千円",r:"ごせんえん",m:"5000 yen"}]},
+    {id:35,k:"年",meaning:"tahun, usia",kun:"とし",kunNote:"",on:"ネン",onNote:"",strokes:6,
+     ex:[{jp:"去年",r:"きょねん",m:"tahun lalu"},{jp:"今年",r:"ことし",m:"tahun ini"}]},
+  ]},
+  { id:4, range:"36–45", kanji:[
+    {id:36,k:"上",meaning:"atas, naik",kun:"うえ",kunNote:"(あがる/のぼる/あげる)",on:"ジョウ",onNote:"",strokes:3,
+     ex:[{jp:"上手",r:"じょうず",m:"pintar, mahir"},{jp:"上がる",r:"あがる",m:"naik"}]},
+    {id:37,k:"下",meaning:"bawah, turun",kun:"した",kunNote:"(さがる/くだる/さげる)",on:"カ/ゲ",onNote:"",strokes:3,
+     ex:[{jp:"下がる",r:"さがる",m:"turun"},{jp:"下車する",r:"げしゃする",m:"turun dari kendaraan"}]},
+    {id:38,k:"中",meaning:"tengah, dalam",kun:"なか",kunNote:"",on:"チュウ",onNote:"(-ジュウ)",strokes:4,
+     ex:[{jp:"中心",r:"ちゅうしん",m:"pusat"},{jp:"一日中",r:"いちにちじゅう",m:"sepanjang hari"}]},
+    {id:39,k:"大",meaning:"besar",kun:"おおきい",kunNote:"",on:"ダイ/タイ",onNote:"",strokes:3,
+     ex:[{jp:"大学",r:"だいがく",m:"universitas"},{jp:"大切",r:"たいせつ",m:"penting"}]},
+    {id:40,k:"小",meaning:"kecil",kun:"ちいさい",kunNote:"(こ/お)",on:"ショウ",onNote:"",strokes:3,
+     ex:[{jp:"小学校",r:"しょうがっこう",m:"sekolah dasar"},{jp:"小川",r:"おがわ",m:"anak sungai"}]},
+    {id:41,k:"本",meaning:"asal, buku",kun:"もと",kunNote:"(jarang dipakai)",on:"ホン",onNote:"",strokes:5,
+     ex:[{jp:"本",r:"ほん",m:"buku"},{jp:"本日",r:"ほんじつ",m:"hari ini (formal)"}]},
+    {id:42,k:"半",meaning:"setengah",kun:"なかば",kunNote:"(jarang dipakai)",on:"ハン",onNote:"",strokes:5,
+     ex:[{jp:"半分",r:"はんぶん",m:"setengah"},{jp:"半年",r:"はんとし",m:"setengah tahun"}]},
+    {id:43,k:"分",meaning:"bagian, menit, mengerti",kun:"わかれる/わかる",kunNote:"(わける)",on:"ブン/ブ",onNote:"(フン/-プン)",strokes:4,
+     ex:[{jp:"分かる",r:"わかる",m:"mengerti"},{jp:"五分",r:"ごふん",m:"lima menit"}]},
+    {id:44,k:"力",meaning:"kekuatan, tenaga",kun:"ちから",kunNote:"",on:"リョク/リキ",onNote:"",strokes:2,
+     ex:[{jp:"実力",r:"じつりょく",m:"kemampuan asli"},{jp:"力学",r:"りきがく",m:"dinamika"}]},
+    {id:45,k:"何",meaning:"apa",kun:"なに/なん",kunNote:"",on:"",onNote:"(カ, jarang dipakai)",strokes:7,
+     ex:[{jp:"何ですか",r:"なんですか",m:"apa ini?"},{jp:"何人",r:"なんにん",m:"berapa orang"}]},
+  ]},
+  { id:5, range:"46–55", kanji:[
+    {id:46,k:"明",meaning:"terang, cerah",kun:"あかるい",kunNote:"(あける)",on:"メイ",onNote:"",strokes:8,
+     ex:[{jp:"明るい",r:"あかるい",m:"terang, ceria"},{jp:"明ける",r:"あける",m:"fajar menyingsing"}]},
+    {id:47,k:"休",meaning:"istirahat",kun:"やすむ",kunNote:"",on:"キュウ",onNote:"",strokes:6,
+     ex:[{jp:"休み",r:"やすみ",m:"libur, istirahat"},{jp:"休日",r:"きゅうじつ",m:"hari libur"}]},
+    {id:48,k:"体",meaning:"tubuh",kun:"からだ",kunNote:"",on:"タイ",onNote:"",strokes:7,
+     ex:[{jp:"体育",r:"たいいく",m:"olahraga"},{jp:"体力",r:"たいりょく",m:"kekuatan fisik"}]},
+    {id:49,k:"好",meaning:"suka, favorit",kun:"すきな",kunNote:"(すく)",on:"コウ",onNote:"",strokes:6,
+     ex:[{jp:"好きな",r:"すきな",m:"favorit, suka"},{jp:"好かれる",r:"すかれる",m:"disukai"}]},
+    {id:50,k:"男",meaning:"laki-laki",kun:"おとこ",kunNote:"",on:"ダン/ナン",onNote:"",strokes:7,
+     ex:[{jp:"男の子",r:"おとこのこ",m:"anak laki-laki"},{jp:"男子学生",r:"だんしがくせい",m:"mahasiswa laki-laki"}]},
+    {id:51,k:"林",meaning:"hutan kecil",kun:"はやし",kunNote:"",on:"リン",onNote:"",strokes:8,
+     ex:[{jp:"小林",r:"こばやし",m:"nama orang"},{jp:"林業",r:"りんぎょう",m:"kehutanan"}]},
+    {id:52,k:"森",meaning:"hutan",kun:"もり",kunNote:"",on:"シン",onNote:"",strokes:12,
+     ex:[{jp:"森田",r:"もりた",m:"nama orang"},{jp:"森林",r:"しんりん",m:"hutan belantara"}]},
+    {id:53,k:"間",meaning:"di antara, jarak",kun:"あいだ",kunNote:"(ま)",on:"カン",onNote:"",strokes:12,
+     ex:[{jp:"時間",r:"じかん",m:"waktu"},{jp:"間に合う",r:"まにあう",m:"tepat waktu"}]},
+    {id:54,k:"畑",meaning:"ladang",kun:"はたけ",kunNote:"(はた)",on:"",onNote:"(tidak ada on-yomi)",strokes:9,
+     ex:[{jp:"田畑",r:"たはた",m:"sawah dan ladang"}]},
+    {id:55,k:"岩",meaning:"batu",kun:"いわ",kunNote:"",on:"ガン",onNote:"",strokes:8,
+     ex:[{jp:"岩山",r:"いわやま",m:"gunung berbatu"},{jp:"岩石",r:"がんせき",m:"bebatuan"}]},
+  ]},
+];
+const GHOST_POOL = ["日","月","火","水","木","金","土","山","川","人"];
+
+/* ================= STATE ================= */
+let S = {
+  view:'home',
+  lessonId:null,
+  flashIndex:0, flipped:false,
+  quiz:null,        // {order,type,index,score,wrong,answered}
+  mastered:new Set(),
+  scores:{},
+};
+
+/* ================= STORAGE ================= */
+async function loadAll(){
+  try{
+    const r = await window.storage.get('kanji-progress', false);
+    if(r && r.value){ const d=JSON.parse(r.value); if(Array.isArray(d.ids)) S.mastered=new Set(d.ids); }
+  }catch(e){}
+  try{
+    const r2 = await window.storage.get('quiz-scores', false);
+    if(r2 && r2.value){ S.scores = JSON.parse(r2.value) || {}; }
+  }catch(e){}
+}
+async function saveMastered(){
+  try{ await window.storage.set('kanji-progress', JSON.stringify({ids:[...S.mastered]}), false); }catch(e){}
+}
+async function saveScores(){
+  try{ await window.storage.set('quiz-scores', JSON.stringify(S.scores), false); }catch(e){}
+}
+
+/* ================= HELPERS ================= */
+function shuffle(arr){ const a=[...arr]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]];} return a; }
+function pick(arr,n,excludeIdx){ return shuffle(arr.filter((_,i)=>i!==excludeIdx)).slice(0,n); }
+function getLesson(id){ return LESSONS.find(l=>l.id===id); }
+function lessonMasteredCount(l){ return l.kanji.filter(k=>S.mastered.has(k.id)).length; }
+function go(view, opts={}){ S.view=view; Object.assign(S, opts); render(); }
+
+const ICON_CARDS = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="7" width="14" height="13" rx="2"></rect><path d="M8 7V5a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-1"></path></svg>`;
+const ICON_CHECK = `<svg viewBox="0 0 24 24" fill="none" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="18" rx="2"></rect><path d="M8 8h6M8 12h8M9 16.5l1.6 1.6L14 14.5"></path></svg>`;
+
+/* ================= RENDER ================= */
+function render(){
+  const el = document.getElementById('app');
+  let html='';
+  if(S.view==='home') html = viewHome();
+  else if(S.view==='flash-list') html = viewList('flash');
+  else if(S.view==='flash-deck') html = viewFlashDeck();
+  else if(S.view==='quiz-list') html = viewList('quiz');
+  else if(S.view==='quiz-active') html = viewQuiz();
+  else if(S.view==='quiz-results') html = viewResults();
+  el.innerHTML = html;
+  postRender();
+}
+
+function viewHome(){
+  return `
+    <div class="hero">
+      <div class="ghost jp" id="ghost">${GHOST_POOL[0]}</div>
+      <div class="eyebrow">基本漢字500 · Basic Kanji Book</div>
+      <h1>Kanji Trainer</h1>
+      <div class="sub">Belajar kanji sesuai urutan lesson di buku — hafalkan lewat flashcard, lalu uji dirimu per lesson.</div>
+    </div>
+    <div class="menu-grid">
+      <button class="menu-card" data-action="go" data-view="flash-list">
+        ${ICON_CARDS}
+        <h3>Flashcard</h3>
+        <p>Hafalkan kanji, dikelompokkan per lesson.</p>
+      </button>
+      <button class="menu-card" data-action="go" data-view="quiz-list">
+        ${ICON_CHECK}
+        <h3>Lesson</h3>
+        <p>Uji kemampuanmu dengan kuis per lesson.</p>
+      </button>
+    </div>
+    <footer>Lesson 1–5 tersedia (55 kanji) · lesson berikutnya menyusul</footer>
+  `;
+}
+
+function viewList(mode){
+  const isFlash = mode==='flash';
+  const rows = LESSONS.map(l=>{
+    const preview = l.kanji.map(k=>k.k).join('');
+    if(isFlash){
+      const cnt = lessonMasteredCount(l);
+      const pct = Math.round(cnt/l.kanji.length*100);
+      return `
+        <button class="lesson-row" data-action="open-flash" data-lesson="${l.id}">
+          <div class="lesson-num">${String(l.id).padStart(2,'0')}</div>
+          <div class="lesson-info">
+            <div class="lt">Lesson ${l.id} · Kanji ${l.range}</div>
+            <div class="lk jp">${preview}</div>
+          </div>
+          <div class="lesson-meta">${cnt}/${l.kanji.length} hafal
+            <div class="progress-bar"><div style="width:${pct}%"></div></div>
+          </div>
+          <div class="chevron">›</div>
+        </button>`;
+    } else {
+      const best = S.scores[l.id];
+      return `
+        <button class="lesson-row" data-action="open-quiz" data-lesson="${l.id}">
+          <div class="lesson-num">${String(l.id).padStart(2,'0')}</div>
+          <div class="lesson-info">
+            <div class="lt">Lesson ${l.id} · Kanji ${l.range}</div>
+            <div class="lk jp">${preview}</div>
+          </div>
+          <div class="lesson-meta">${best!==undefined ? 'Skor: '+best+'/'+l.kanji.length : 'Belum diuji'}</div>
+          <div class="chevron">›</div>
+        </button>`;
+    }
+  }).join('');
+  const locked = `
+    <div class="lesson-row locked">
+      <div class="lesson-num">···</div>
+      <div class="lesson-info">
+        <div class="lt">Lesson 6–22</div>
+        <div class="lk">Menyusul</div>
+      </div>
+    </div>`;
+  return `
+    <div class="topbar">
+      <button class="backbtn" data-action="go" data-view="home">← Beranda</button>
+    </div>
+    <h2>${isFlash?'Pilih Lesson untuk Dihafal':'Pilih Lesson untuk Diuji'}</h2>
+    <div class="sub">${isFlash?'Ketuk salah satu untuk membuka flashcard.':'Ketuk salah satu untuk mulai kuis pilihan ganda.'}</div>
+    <div class="lesson-list" style="margin-top:16px;">${rows}${locked}</div>
+  `;
+}
+
+function renderProgressChips(lesson, currentIdx, mode){
+  return `<div class="progress">${lesson.kanji.map((k,i)=>{
+    let cls='chip';
+    if(mode==='deck'){
+      if(S.mastered.has(k.id)) cls+=' known';
+      if(i===currentIdx) cls+=' current';
+    } else {
+      if(S.quiz.wrong.has(k.id)) cls+=' review';
+      else if(S.quiz.order.indexOf(k.id) < S.quiz.index || (S.quiz.order.indexOf(k.id)===S.quiz.index && S.quiz.answered)) cls+=' known';
+    }
+    return `<div class="${cls}">${k.id}</div>`;
+  }).join('')}</div>`;
+}
+
+function viewFlashDeck(){
+  const lesson = getLesson(S.lessonId);
+  const kj = lesson.kanji[S.flashIndex];
+  return `
+    <div class="topbar">
+      <button class="backbtn" data-action="go" data-view="flash-list">← Daftar Lesson</button>
+    </div>
+    <h2>Lesson ${lesson.id} · Flashcard</h2>
+    ${renderProgressChips(lesson, S.flashIndex, 'deck')}
+    <div class="counter">Kartu ${S.flashIndex+1} / ${lesson.kanji.length}</div>
+    <div class="card-wrap">
+      <div class="card ${S.flipped?'flipped':''}" id="flipcard">
+        <div class="face front">
+          <div class="kanji jp">${kj.k}</div>
+          <div class="hint">Ketuk untuk membuka</div>
+        </div>
+        <div class="face back">
+          <div class="kanji-small jp">${kj.k}</div>
+          <div class="meaning">${kj.meaning}</div>
+          <div class="readrow">
+            <div><span class="lbl">Kun-yomi</span>${kj.kun || '—'} <span style="color:var(--ink-soft);font-size:12px">${kj.kunNote}</span></div>
+            <div><span class="lbl">On-yomi</span>${kj.on || '—'} <span style="color:var(--ink-soft);font-size:12px">${kj.onNote}</span></div>
+          </div>
+          <div class="strokes-tag mono">${kj.strokes} goresan</div>
+          <div class="examples">
+            ${kj.ex.map(e=>`<div class="ex-row"><span class="ex-jp jp">${e.jp}</span><span class="ex-mean">(${e.r}) — ${e.m}</span></div>`).join('')}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="btnrow" style="${S.flipped?'':'visibility:hidden'}">
+      <button class="act btn-review" data-action="mark" data-known="0">Perlu diulang</button>
+      <button class="act btn-known" data-action="mark" data-known="1">Sudah hafal</button>
+    </div>
+    <div class="navrow">
+      <button class="btn-nav" data-action="nav" data-dir="prev" ${S.flashIndex===0?'disabled':''}>‹</button>
+      <button class="btn-ghost" data-action="go" data-view="flash-list" style="margin-top:0;">Selesai</button>
+      <button class="btn-nav" data-action="nav" data-dir="next" ${S.flashIndex===lesson.kanji.length-1?'disabled':''}>›</button>
+    </div>
+  `;
+}
+
+function buildQuiz(lesson){
+  const order = shuffle(lesson.kanji.map(k=>k.id));
+  const type = order.map(id=>{
+    const kj = lesson.kanji.find(k=>k.id===id);
+    if(!kj.kun) return 'meaning';
+    return Math.random()<0.5 ? 'meaning' : 'reading';
+  });
+  S.quiz = {order, type, index:0, score:0, wrong:new Set(), answered:false};
+}
+function currentQuestion(){
+  const lesson = getLesson(S.lessonId);
+  const id = S.quiz.order[S.quiz.index];
+  const idx = lesson.kanji.findIndex(k=>k.id===id);
+  const kj = lesson.kanji[idx];
+  const type = S.quiz.type[S.quiz.index];
+  const correct = type==='meaning' ? kj.meaning : kj.kun;
+  const pool = type==='meaning' ? lesson.kanji : lesson.kanji.filter(k=>k.kun);
+  const poolIdx = pool.findIndex(k=>k.id===kj.id);
+  const distractors = pick(pool,3,poolIdx).map(k=> type==='meaning'?k.meaning:k.kun);
+  const options = shuffle([correct,...distractors]);
+  return {kj,type,correct,options};
+}
+function viewQuiz(){
+  const lesson = getLesson(S.lessonId);
+  if(!S.quiz) buildQuiz(lesson);
+  const q = currentQuestion();
+  const qLabel = q.type==='meaning' ? 'Apa arti kanji ini?' : 'Apa cara baca (kun-yomi) kanji ini?';
+  return `
+    <div class="topbar">
+      <button class="backbtn" data-action="go" data-view="quiz-list">← Daftar Lesson</button>
+    </div>
+    <h2>Lesson ${lesson.id} · Uji Kemampuan</h2>
+    <div class="sub">Pertanyaan ${S.quiz.index+1} dari ${S.quiz.order.length}</div>
+    ${renderProgressChips(lesson, null, 'quiz')}
+    <div class="qcard" id="qcard">
+      <div class="qkanji jp">${q.kj.k}</div>
+      <div class="qtext">${qLabel}</div>
+      <div class="choices">
+        ${q.options.map(opt=>`<button class="choice" data-action="choice" data-opt="${encodeURIComponent(opt)}">${opt}</button>`).join('')}
+      </div>
+    </div>
+  `;
+}
+function viewResults(){
+  const lesson = getLesson(S.lessonId);
+  const total = S.quiz.order.length, score = S.quiz.score;
+  const best = S.scores[lesson.id];
+  if(best===undefined || score>best) S.scores[lesson.id]=score;
+  saveScores();
+  const missed = lesson.kanji.filter(k=>S.quiz.wrong.has(k.id));
+  return `
+    <div class="topbar">
+      <button class="backbtn" data-action="go" data-view="quiz-list">← Daftar Lesson</button>
+    </div>
+    <h2>Lesson ${lesson.id} · Hasil</h2>
+    <div class="center-block" style="padding-top:2px;">
+      <div class="best">Skor terbaik: ${S.scores[lesson.id]} / ${total}</div>
+      <div class="score-big">${score}<span style="font-size:24px;color:var(--ink-soft)"> / ${total}</span></div>
+      <div class="stamprow">
+        ${S.quiz.order.map(id=>{ const ok=!S.quiz.wrong.has(id); return `<div class="mini-stamp ${ok?'ok':'no'}">${ok?'正':'✕'}</div>`; }).join('')}
+      </div>
+      ${missed.length ? `
+        <p style="font-size:13px;color:var(--ink-soft);margin-bottom:6px;">Perlu diulang:</p>
+        <div class="review-list">${missed.map(k=>`<div class="review-chip jp">${k.k}<span>${k.meaning.split(',')[0]}</span></div>`).join('')}</div>
+      ` : `<p style="font-size:13px;color:var(--ink-soft);">Semua benar — mantap! 🎉</p>`}
+      <button class="btn-primary" data-action="retry-quiz" style="margin-top:16px;">Ulangi Kuis</button>
+      <button class="btn-ghost" data-action="go" data-view="quiz-list">Kembali ke Daftar Lesson</button>
+    </div>
+  `;
+}
+
+/* ================= POST-RENDER (events + ambient) ================= */
+let ghostTimer=null;
+function postRender(){
+  if(S.view==='home'){
+    let i=0;
+    clearInterval(ghostTimer);
+    ghostTimer=setInterval(()=>{
+      const g=document.getElementById('ghost');
+      if(!g){clearInterval(ghostTimer);return;}
+      g.style.opacity=0;
+      setTimeout(()=>{ i=(i+1)%GHOST_POOL.length; g.textContent=GHOST_POOL[i]; g.style.opacity=.06; },600);
+    },2600);
+  } else clearInterval(ghostTimer);
+
+  const flip = document.getElementById('flipcard');
+  if(flip) flip.addEventListener('click', ()=>{ if(!S.flipped){ S.flipped=true; render(); } });
+}
+
+/* ================= EVENT DELEGATION ================= */
+document.getElementById('app').addEventListener('click', (e)=>{
+  const t = e.target.closest('[data-action]');
+  if(!t) return;
+  const action = t.dataset.action;
+
+  if(action==='go') go(t.dataset.view);
+
+  else if(action==='open-flash') go('flash-deck', {lessonId:Number(t.dataset.lesson), flashIndex:0, flipped:false});
+
+  else if(action==='open-quiz'){ S.lessonId=Number(t.dataset.lesson); S.quiz=null; go('quiz-active'); }
+
+  else if(action==='mark'){
+    const lesson = getLesson(S.lessonId);
+    const kj = lesson.kanji[S.flashIndex];
+    if(t.dataset.known==='1') S.mastered.add(kj.id); else S.mastered.delete(kj.id);
+    saveMastered();
+    if(S.flashIndex < lesson.kanji.length-1){ S.flashIndex++; S.flipped=false; }
+    render();
+  }
+
+  else if(action==='nav'){
+    const lesson = getLesson(S.lessonId);
+    if(t.disabled) return;
+    S.flashIndex += (t.dataset.dir==='next'?1:-1);
+    S.flashIndex = Math.max(0, Math.min(lesson.kanji.length-1, S.flashIndex));
+    S.flipped=false; render();
+  }
+
+  else if(action==='choice'){
+    if(S.quiz.answered) return;
+    S.quiz.answered=true;
+    const q = currentQuestion();
+    const chosen = decodeURIComponent(t.dataset.opt);
+    const isCorrect = chosen===q.correct;
+    document.querySelectorAll('.choice').forEach(c=>{
+      c.disabled=true;
+      const val=decodeURIComponent(c.dataset.opt);
+      if(val===q.correct) c.classList.add('correct');
+      else if(c===t) c.classList.add('wrong');
+    });
+    const qcard=document.getElementById('qcard');
+    if(isCorrect){
+      S.quiz.score++;
+      const stamp=document.createElement('div'); stamp.className='stamp jp'; stamp.textContent='正'; qcard.appendChild(stamp);
+    } else {
+      S.quiz.wrong.add(q.kj.id);
+      const cross=document.createElement('div'); cross.className='cross'; cross.textContent='✕'; qcard.appendChild(cross);
+    }
+    setTimeout(()=>{
+      S.quiz.answered=false;
+      if(S.quiz.index < S.quiz.order.length-1){ S.quiz.index++; render(); }
+      else { go('quiz-results'); }
+    },950);
+  }
+
+  else if(action==='retry-quiz'){ buildQuiz(getLesson(S.lessonId)); go('quiz-active'); }
+});
+
+/* ================= INIT ================= */
+(async ()=>{ await loadAll(); render(); })();
+</script>
+</body>
+</html>
